@@ -53,22 +53,12 @@ export const HtmlWorkspace: React.FC = () => {
   const [showConsole, setShowConsole] = useState<boolean>(false);
   const [refreshNonce, setRefreshNonce] = useState<number>(0);
   const [paneLayout, setPaneLayout] = useState<'split' | 'editor' | 'preview'>('split');
-  const [editorFontSize, setEditorFontSize] = useState<number>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 16 : 14
-  );
+  const [editorFontSize, setEditorFontSize] = useState<number>(13);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLPreElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  React.useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    const updateFont = () => setEditorFontSize(mq.matches ? 16 : 14);
-    updateFont();
-    mq.addEventListener('change', updateFont);
-    return () => mq.removeEventListener('change', updateFont);
-  }, []);
 
   React.useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
@@ -370,30 +360,36 @@ export const HtmlWorkspace: React.FC = () => {
               : 'flex min-h-0 h-full'
           }`}
         >
-          <div className="flex items-center justify-between gap-2 h-9 px-3 bg-[#F8FAFC] border-b border-slate-200 shrink-0">
+          <div className="flex items-center justify-between gap-2 h-9 px-2.5 sm:px-3 bg-[#F8FAFC] border-b border-slate-200 shrink-0">
             <span className="text-xs font-medium text-slate-800 truncate">
-              index.html — Trình soạn thảo HTML &amp; CSS
+              <span className="sm:hidden">index.html</span>
+              <span className="hidden sm:inline">index.html — Trình soạn thảo HTML &amp; CSS</span>
             </span>
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="hidden sm:flex items-center gap-1 border-r border-slate-200 pr-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <div className="flex items-center gap-0.5 bg-white border border-slate-200 rounded px-0.5">
                 <button
                   type="button"
-                  onClick={() => setEditorFontSize((s) => Math.max(12, s - 1))}
+                  onClick={() => setEditorFontSize((s) => Math.max(10, s - 1))}
                   title="Giảm cỡ chữ"
-                  className="px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 rounded transition-colors"
+                  aria-label="Giảm cỡ chữ"
+                  className="px-1.5 py-0.5 min-w-[26px] text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded transition-colors"
                 >
                   A-
                 </button>
+                <span className="hidden sm:inline text-[11px] text-slate-500 tabular-nums px-1">
+                  {editorFontSize}
+                </span>
                 <button
                   type="button"
                   onClick={() => setEditorFontSize((s) => Math.min(22, s + 1))}
                   title="Tăng cỡ chữ"
-                  className="px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 rounded transition-colors"
+                  aria-label="Tăng cỡ chữ"
+                  className="px-1.5 py-0.5 min-w-[26px] text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded transition-colors"
                 >
                   A+
                 </button>
               </div>
-              <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+              <span className="text-[11px] sm:text-xs text-slate-500 tabular-nums whitespace-nowrap">
                 Ln: {cursorPos.ln} · Col: {cursorPos.col}
               </span>
               {isFullscreenEditor && (
