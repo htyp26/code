@@ -128,10 +128,7 @@ export default function App() {
                     Soạn mã HTML và CSS ở khung bên trái, xem ngay giao diện trang web hiển thị trực tiếp ở khung bên phải.
                   </li>
                   <li>
-                    Có thể chèn nhanh các thẻ cơ bản (<code className="font-code">&lt;h1&gt;</code>,{' '}
-                    <code className="font-code">&lt;p&gt;</code>,{' '}
-                    <code className="font-code">&lt;table&gt;</code>...), mở bài mẫu hoặc tải tệp{' '}
-                    <code className="font-code">index.html</code> về máy.
+                    Có thể chuyển đổi bố cục Soạn mã / Chia đôi / Xem trước, phóng to màn hình viết mã, điều chỉnh cỡ chữ (<code className="font-code">A-</code> / <code className="font-code">A+</code>) hoặc mở và tải tệp <code className="font-code">index.html</code>.
                   </li>
                 </ul>
               </div>

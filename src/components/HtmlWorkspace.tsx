@@ -3,29 +3,14 @@ import {
   Play,
   Download,
   Upload,
-  BookOpen,
   Monitor,
   Smartphone,
   Maximize2,
   Minimize2,
   RotateCw,
-  X,
   TerminalSquare,
 } from 'lucide-react';
-import { HTML_SAMPLES, HtmlSample } from '../data/samples';
 import { renderHtmlHighlighted } from '../utils/pythonHighlight';
-
-const QUICK_SNIPPETS: { label: string; snippet: string }[] = [
-  { label: '<h1>', snippet: '<h1>Tiêu đề lớn</h1>\n' },
-  { label: '<p>', snippet: '<p>Đoạn văn bản mới.</p>\n' },
-  { label: '<a>', snippet: '<a href="https://example.com" target="_blank">Liên kết</a>\n' },
-  { label: '<img>', snippet: '<img src="https://via.placeholder.com/300x160" alt="Mô tả ảnh">\n' },
-  { label: '<ul>', snippet: '<ul>\n  <li>Mục thứ nhất</li>\n  <li>Mục thứ hai</li>\n</ul>\n' },
-  {
-    label: '<table>',
-    snippet: '<table border="1" cellpadding="6">\n  <tr>\n    <th>Cột 1</th>\n    <th>Cột 2</th>\n  </tr>\n  <tr>\n    <td>Dữ liệu 1</td>\n    <td>Dữ liệu 2</td>\n  </tr>\n</table>\n',
-  },
-];
 
 const DEFAULT_HTML_CODE = `<!DOCTYPE html>
 <html lang="vi">
@@ -47,7 +32,6 @@ export const HtmlWorkspace: React.FC = () => {
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [isFullscreenPreview, setIsFullscreenPreview] = useState<boolean>(false);
   const [isFullscreenEditor, setIsFullscreenEditor] = useState<boolean>(false);
-  const [showSamplesModal, setShowSamplesModal] = useState<boolean>(false);
   const [cursorPos, setCursorPos] = useState<{ ln: number; col: number }>({ ln: 1, col: 0 });
   const [consoleLogs, setConsoleLogs] = useState<string[]>([]);
   const [showConsole, setShowConsole] = useState<boolean>(false);
@@ -139,23 +123,6 @@ export const HtmlWorkspace: React.FC = () => {
     });
   };
 
-  const insertSnippet = (snippet: string) => {
-    const ta = textareaRef.current;
-    if (!ta) {
-      setCode((prev) => prev + '\n' + snippet);
-      return;
-    }
-    const start = ta.selectionStart ?? code.length;
-    const end = ta.selectionEnd ?? code.length;
-    const next = code.slice(0, start) + snippet + code.slice(end);
-    setCode(next);
-    requestAnimationFrame(() => {
-      ta.focus();
-      const pos = start + snippet.length;
-      ta.setSelectionRange(pos, pos);
-      updateCursorStats(ta);
-    });
-  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const ta = e.currentTarget;
@@ -196,12 +163,6 @@ export const HtmlWorkspace: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const handleLoadSample = (sample: HtmlSample) => {
-    setCode(sample.code);
-    setRenderedCode(sample.code);
-    setConsoleLogs([]);
-    setShowSamplesModal(false);
-  };
 
   const lineCount = Math.max(1, code.split('\n').length);
 
@@ -227,85 +188,59 @@ export const HtmlWorkspace: React.FC = () => {
       />
 
       {/* HTML Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 sm:gap-2.5 bg-white border border-slate-200 rounded-lg px-2.5 sm:px-3 py-2 shrink-0">
-        {/* Left: Quick HTML Tag Snippets (horizontally scrollable on phones) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
-          <span className="text-xs font-medium text-slate-600 mr-0.5 whitespace-nowrap shrink-0">Chèn thẻ:</span>
-          {QUICK_SNIPPETS.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => insertSnippet(item.snippet)}
-              className="px-2.5 py-1 min-h-[32px] sm:min-h-0 text-xs font-code bg-slate-50 border border-slate-200 text-slate-700 rounded hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 transition-colors whitespace-nowrap shrink-0"
-            >
-              {item.label}
-            </button>
-          ))}
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 bg-white border border-slate-200 rounded-lg px-2.5 sm:px-3 py-2 shrink-0">
+        {/* Layout Switcher (works across Mobile, Tablet & Desktop) */}
+        <div
+          className="inline-flex items-center p-0.5 bg-slate-100 rounded-md border border-slate-200"
+          role="tablist"
+          aria-label="Bố cục trình soạn thảo HTML"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={paneLayout === 'editor'}
+            onClick={() => setPaneLayout('editor')}
+            className={`px-2.5 py-1 min-h-[30px] text-xs font-medium rounded transition-colors whitespace-nowrap ${
+              paneLayout === 'editor' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Soạn mã
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={paneLayout === 'split'}
+            onClick={() => setPaneLayout('split')}
+            className={`px-2.5 py-1 min-h-[30px] text-xs font-medium rounded transition-colors whitespace-nowrap ${
+              paneLayout === 'split' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Chia đôi
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={paneLayout === 'preview'}
+            onClick={() => setPaneLayout('preview')}
+            className={`px-2.5 py-1 min-h-[30px] text-xs font-medium rounded transition-colors whitespace-nowrap ${
+              paneLayout === 'preview' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Xem trước
+          </button>
         </div>
 
-        {/* Right: Actions + Pane Layout Switcher */}
-        <div className="flex items-center justify-between lg:justify-end gap-1.5 sm:gap-2 flex-wrap shrink-0">
-          {/* Layout Switcher (works across Mobile, Tablet & Desktop) */}
-          <div
-            className="inline-flex items-center p-0.5 bg-slate-100 rounded-md border border-slate-200"
-            role="tablist"
-            aria-label="Bố cục trình soạn thảo HTML"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={paneLayout === 'editor'}
-              onClick={() => setPaneLayout('editor')}
-              className={`px-2.5 py-1 min-h-[30px] text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                paneLayout === 'editor' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Soạn mã
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={paneLayout === 'split'}
-              onClick={() => setPaneLayout('split')}
-              className={`px-2.5 py-1 min-h-[30px] text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                paneLayout === 'split' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Chia đôi
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={paneLayout === 'preview'}
-              onClick={() => setPaneLayout('preview')}
-              className={`px-2.5 py-1 min-h-[30px] text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                paneLayout === 'preview' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Xem trước
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-            <label className="hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none mr-1 whitespace-nowrap">
-              <input
-                type="checkbox"
-                checked={autoRefresh}
-                onChange={(e) => setAutoRefresh(e.target.checked)}
-                className="rounded border-slate-300 text-[#0284C7] focus:ring-[#0284C7]"
-              />
-              Tự động xem trước
-            </label>
-
-            <button
-              type="button"
-              onClick={() => setShowSamplesModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[34px] sm:min-h-0 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span className="sm:hidden">Mẫu</span>
-              <span className="hidden sm:inline">Bài mẫu HTML</span>
-            </button>
+        {/* Right: Actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap shrink-0">
+          <label className="hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none mr-1 whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={autoRefresh}
+              onChange={(e) => setAutoRefresh(e.target.checked)}
+              className="rounded border-slate-300 text-[#0284C7] focus:ring-[#0284C7]"
+            />
+            Tự động xem trước
+          </label>
 
             <button
               type="button"
@@ -335,10 +270,9 @@ export const HtmlWorkspace: React.FC = () => {
               }}
               className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 min-h-[34px] sm:min-h-0 text-xs font-medium text-white bg-[#0284C7] rounded-md hover:bg-[#0369A1] transition-colors whitespace-nowrap shrink-0"
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              Chạy HTML
-            </button>
-          </div>
+            <Play className="w-3.5 h-3.5 fill-current" />
+            Chạy HTML
+          </button>
         </div>
       </div>
 
@@ -431,24 +365,6 @@ export const HtmlWorkspace: React.FC = () => {
             </div>
           </div>
 
-          {isFullscreenEditor && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white border-b border-slate-200 overflow-x-auto no-scrollbar shrink-0">
-              <span className="text-xs font-medium text-slate-500 mr-0.5 whitespace-nowrap shrink-0">
-                Chèn nhanh:
-              </span>
-              {QUICK_SNIPPETS.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => insertSnippet(item.snippet)}
-                  className="px-2 py-0.5 text-xs font-code bg-slate-50 border border-slate-200 text-slate-700 rounded hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 transition-colors whitespace-nowrap shrink-0"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          )}
 
           <div className="flex-1 min-h-0 flex relative overflow-hidden bg-white">
             {/* Line numbers */}
@@ -619,55 +535,6 @@ export const HtmlWorkspace: React.FC = () => {
         </div>
       </div>
 
-      {/* HTML Samples Modal */}
-      {showSamplesModal && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
-          onClick={() => setShowSamplesModal(false)}
-        >
-          <div
-            className="w-full max-w-2xl bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Bài mẫu thiết kế web HTML & CSS
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Chọn một mẫu trang web để học và chỉnh sửa trực tiếp
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSamplesModal(false)}
-                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100"
-                aria-label="Đóng danh sách bài mẫu HTML"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto">
-              {HTML_SAMPLES.map((sample) => (
-                <button
-                  key={sample.id}
-                  type="button"
-                  onClick={() => handleLoadSample(sample)}
-                  className="w-full px-5 py-3.5 text-left hover:bg-sky-50/60 transition-colors flex items-center justify-between gap-4"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-slate-900">{sample.title}</div>
-                    <div className="text-xs text-slate-500 mt-0.5">{sample.topic}</div>
-                  </div>
-                  <span className="text-xs font-medium text-[#0284C7] whitespace-nowrap shrink-0">
-                    Dùng mẫu này
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
