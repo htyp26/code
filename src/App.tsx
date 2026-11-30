@@ -130,6 +130,9 @@ export default function App() {
                   <li>
                     Có thể chuyển đổi bố cục Soạn mã / Chia đôi / Xem trước, phóng to màn hình viết mã, điều chỉnh cỡ chữ (<code className="font-code">A-</code> / <code className="font-code">A+</code>) hoặc mở và tải tệp <code className="font-code">index.html</code>.
                   </li>
+                  <li>
+                    <strong>Chèn ảnh, âm thanh, video:</strong> Bấm nút <strong>Thêm media</strong> để chọn tệp từ điện thoại/máy tính, rồi ghi đúng tên tệp vào thẻ <code className="font-code">&lt;img src=&quot;...&quot;&gt;</code>, <code className="font-code">&lt;audio src=&quot;...&quot; controls&gt;</code> hoặc <code className="font-code">&lt;video src=&quot;...&quot; controls&gt;</code> (hoặc dán link <code className="font-code">https://...</code>).
+                  </li>
                 </ul>
               </div>
             </div>

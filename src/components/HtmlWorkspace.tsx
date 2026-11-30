@@ -9,8 +9,32 @@ import {
   Minimize2,
   RotateCw,
   TerminalSquare,
+  ImagePlus,
+  Trash2,
+  Check,
+  Music,
+  Film,
 } from 'lucide-react';
 import { renderHtmlHighlighted } from '../utils/pythonHighlight';
+
+type MediaKind = 'image' | 'audio' | 'video';
+
+interface UploadedMediaAsset {
+  id: string;
+  name: string;
+  kind: MediaKind;
+  dataUrl: string;
+}
+
+function detectMediaKind(file: File): MediaKind {
+  if (file.type.startsWith('audio/')) return 'audio';
+  if (file.type.startsWith('video/')) return 'video';
+  if (file.type.startsWith('image/')) return 'image';
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(ext)) return 'audio';
+  if (['mp4', 'webm', 'mov', 'm4v', 'avi', 'mkv'].includes(ext)) return 'video';
+  return 'image';
+}
 
 const DEFAULT_HTML_CODE = `<!DOCTYPE html>
 <html lang="vi">
@@ -38,17 +62,22 @@ export const HtmlWorkspace: React.FC = () => {
   const [refreshNonce, setRefreshNonce] = useState<number>(0);
   const [paneLayout, setPaneLayout] = useState<'split' | 'editor' | 'preview'>('split');
   const [editorFontSize, setEditorFontSize] = useState<number>(13);
+  const [uploadedMedia, setUploadedMedia] = useState<UploadedMediaAsset[]>([]);
+  const [showMediaModal, setShowMediaModal] = useState<boolean>(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLPreElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsFullscreenEditor(false);
         setIsFullscreenPreview(false);
+        setShowMediaModal(false);
       }
     };
     window.addEventListener('keydown', onEsc);
@@ -95,11 +124,45 @@ export const HtmlWorkspace: React.FC = () => {
         })();
       </script>
     `;
-    if (renderedCode.includes('</head>')) {
-      return renderedCode.replace('</head>', `${bridgeScript}</head>`);
+    let resolvedHtml = renderedCode;
+    if (uploadedMedia.length > 0) {
+      const lookup = new Map<string, string>();
+      for (const item of uploadedMedia) {
+        const clean = item.name.trim().toLowerCase();
+        if (clean) lookup.set(clean, item.dataUrl);
+      }
+      const resolveRef = (rawPath: string): string | null => {
+        const trimmed = rawPath.trim();
+        if (/^(https?:|data:|blob:|mailto:|#)/i.test(trimmed)) return null;
+        const normalized = trimmed.replace(/^\.\//, '').replace(/^\/+/, '').toLowerCase();
+        if (lookup.has(normalized)) return lookup.get(normalized)!;
+        const base = normalized.split('/').pop() ?? '';
+        if (base && lookup.has(base)) return lookup.get(base)!;
+        return null;
+      };
+
+      resolvedHtml = resolvedHtml.replace(
+        /\b(src|poster)\s*=\s*(["'])([^"']+)\2/gi,
+        (full, attr, quote, val) => {
+          const hit = resolveRef(val);
+          return hit ? `${attr}=${quote}${hit}${quote}` : full;
+        }
+      );
+
+      resolvedHtml = resolvedHtml.replace(
+        /url\(\s*(["']?)([^"')]+)\1\s*\)/gi,
+        (full, quote, val) => {
+          const hit = resolveRef(val);
+          return hit ? `url(${quote}${hit}${quote})` : full;
+        }
+      );
     }
-    return bridgeScript + renderedCode;
-  }, [renderedCode]);
+
+    if (resolvedHtml.includes('</head>')) {
+      return resolvedHtml.replace('</head>', `${bridgeScript}</head>`);
+    }
+    return bridgeScript + resolvedHtml;
+  }, [renderedCode, uploadedMedia]);
 
   const syncScroll = () => {
     const ta = textareaRef.current;
@@ -163,6 +226,65 @@ export const HtmlWorkspace: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleUploadMedia = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    Array.from(fileList).forEach((file) => {
+      const kind = detectMediaKind(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result ?? '');
+        if (!dataUrl) return;
+        setUploadedMedia((prev) => {
+          const existingIdx = prev.findIndex((p) => p.name.toLowerCase() === file.name.toLowerCase());
+          if (existingIdx !== -1) {
+            return prev.map((p, idx) => (idx === existingIdx ? { ...p, kind, dataUrl } : p));
+          }
+          return [
+            ...prev,
+            {
+              id: `media_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              name: file.name,
+              kind,
+              dataUrl,
+            },
+          ];
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const buildMediaTag = (asset: UploadedMediaAsset) => {
+    if (asset.kind === 'audio') {
+      return `<audio src="${asset.name}" controls></audio>`;
+    }
+    if (asset.kind === 'video') {
+      return `<video src="${asset.name}" width="360" controls></video>`;
+    }
+    return `<img src="${asset.name}" alt="${asset.name.replace(/\.[^.]+$/, '')}" width="300">`;
+  };
+
+  const insertMediaTag = (asset: UploadedMediaAsset) => {
+    const tag = `${buildMediaTag(asset)}\n`;
+    const ta = textareaRef.current;
+    if (!ta) {
+      setCode((prev) => prev + '\n' + tag);
+      setShowMediaModal(false);
+      return;
+    }
+    const start = ta.selectionStart ?? code.length;
+    const end = ta.selectionEnd ?? code.length;
+    const next = code.slice(0, start) + tag + code.slice(end);
+    setCode(next);
+    setShowMediaModal(false);
+    requestAnimationFrame(() => {
+      ta.focus();
+      const pos = start + tag.length;
+      ta.setSelectionRange(pos, pos);
+      updateCursorStats(ta);
+    });
+  };
+
 
   const lineCount = Math.max(1, code.split('\n').length);
 
@@ -183,6 +305,18 @@ export const HtmlWorkspace: React.FC = () => {
             setRenderedCode(text);
           };
           reader.readAsText(picked);
+          e.target.value = '';
+        }}
+      />
+
+      <input
+        ref={mediaInputRef}
+        type="file"
+        accept="image/*,audio/*,video/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          handleUploadMedia(e.target.files);
           e.target.value = '';
         }}
       />
@@ -242,14 +376,23 @@ export const HtmlWorkspace: React.FC = () => {
             Tự động xem trước
           </label>
 
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[34px] sm:min-h-0 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Mở .html
-            </button>
+          <button
+            type="button"
+            onClick={() => setShowMediaModal(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[34px] sm:min-h-0 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <ImagePlus className="w-3.5 h-3.5" />
+            <span>{uploadedMedia.length > 0 ? `Media (${uploadedMedia.length})` : 'Thêm media'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[34px] sm:min-h-0 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            Mở .html
+          </button>
 
             <button
               type="button"
@@ -535,6 +678,140 @@ export const HtmlWorkspace: React.FC = () => {
         </div>
       </div>
 
+      {/* Local Media Manager Modal (Image, Audio, Video) */}
+      {showMediaModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3 sm:p-4"
+          onClick={() => setShowMediaModal(false)}
+        >
+          <div
+            className="w-full max-w-xl bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[85dvh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-200 shrink-0">
+              <div>
+                <h2 className="text-sm sm:text-base font-semibold text-slate-900">
+                  Ảnh, Âm thanh &amp; Video dùng trong HTML
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Tải tệp từ điện thoại hoặc máy tính rồi ghi đúng tên tệp vào <code className="font-code">src=&quot;...&quot;</code>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMediaModal(false)}
+                className="px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-md hover:bg-slate-100"
+              >
+                Đóng
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3 overflow-y-auto">
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-700 space-y-1.5 leading-relaxed">
+                <div>
+                  <strong>Cách 1 (Tệp từ điện thoại/máy):</strong> Chọn tệp ảnh, nhạc, video bên dưới (nên đổi tên ngắn như{' '}
+                  <code className="font-code">anh1.jpg</code>, <code className="font-code">nhac.mp3</code>,{' '}
+                  <code className="font-code">video.mp4</code>) rồi viết:
+                </div>
+                <div className="font-code text-[11px] text-[#0369A1] space-y-0.5 pl-2">
+                  <div>&lt;img src=&quot;anh1.jpg&quot; width=&quot;300&quot;&gt;</div>
+                  <div>&lt;audio src=&quot;nhac.mp3&quot; controls&gt;&lt;/audio&gt;</div>
+                  <div>&lt;video src=&quot;video.mp4&quot; width=&quot;360&quot; controls&gt;&lt;/video&gt;</div>
+                </div>
+                <div>
+                  <strong>Cách 2 (Liên kết trên mạng):</strong> Dán trực tiếp URL <code className="font-code text-[#0369A1]">https://...</code> vào thuộc tính <code className="font-code">src</code>.
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => mediaInputRef.current?.click()}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] text-xs sm:text-sm font-medium text-white bg-[#0284C7] hover:bg-[#0369A1] rounded-lg transition-colors"
+              >
+                <ImagePlus className="w-4 h-4" />
+                Chọn Ảnh / Âm thanh / Video từ máy
+              </button>
+
+              {uploadedMedia.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-lg">
+                  Chưa có tệp media nào được thêm trong phiên làm việc này.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
+                  {uploadedMedia.map((item) => (
+                    <div key={item.id} className="p-2.5 sm:p-3 flex items-center gap-3 bg-white">
+                      {item.kind === 'image' ? (
+                        <img
+                          src={item.dataUrl}
+                          alt={item.name}
+                          className="w-12 h-12 rounded object-cover border border-slate-200 shrink-0"
+                        />
+                      ) : item.kind === 'audio' ? (
+                        <div className="w-12 h-12 rounded bg-sky-50 border border-sky-200 flex items-center justify-center text-[#0284C7] shrink-0">
+                          <Music className="w-5 h-5" />
+                        </div>
+                      ) : (
+                        <div className="w-12 h-12 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 shrink-0">
+                          <Film className="w-5 h-5" />
+                        </div>
+                      )}
+
+                      <div className="flex-1 min-w-0">
+                        <input
+                          type="text"
+                          value={item.name}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setUploadedMedia((prev) =>
+                              prev.map((m) => (m.id === item.id ? { ...m, name: val } : m))
+                            );
+                          }}
+                          aria-label="Tên tệp media"
+                          className="w-full px-2 py-1 text-xs font-code text-slate-900 border border-slate-200 rounded focus:outline-none focus:border-[#0284C7]"
+                        />
+                        <div className="text-[11px] text-slate-500 mt-1 font-code truncate">
+                          {buildMediaTag(item)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            insertMediaTag(item);
+                            setCopiedId(item.id);
+                            setTimeout(() => setCopiedId(null), 1500);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] text-xs font-medium text-[#0284C7] bg-sky-50 hover:bg-sky-100 rounded transition-colors whitespace-nowrap"
+                        >
+                          {copiedId === item.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              Đã chèn
+                            </>
+                          ) : (
+                            'Chèn thẻ'
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUploadedMedia((prev) => prev.filter((m) => m.id !== item.id))
+                          }
+                          title="Xóa tệp"
+                          aria-label={`Xóa ${item.name}`}
+                          className="p-1.5 text-slate-400 hover:text-[#DC2626] rounded hover:bg-slate-100 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
